@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Cendekiawan Kinetic</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="bg-slate-50 flex">
+
+    <div class="w-64 bg-[#11235A] min-h-screen text-white p-6 fixed">
+        <h1 class="text-xl font-bold mb-10 uppercase">Prestasi Cendekia</h1>
+        
+        <nav class="space-y-2">
+            <div onclick="switchSection('klasemen')" id="menu-klasemen" class="flex items-center space-x-3 p-3 rounded-xl cursor-pointer hover:bg-slate-800 bg-slate-800 transition-all">
+                <i class="fas fa-list-ol w-5"></i>
+                <span>Klasemen</span>
+            </div>
+            
+            <div onclick="switchSection('jadwal')" id="menu-jadwal" class="flex items-center space-x-3 p-3 rounded-xl cursor-pointer hover:bg-slate-800 transition-all text-slate-400">
+                <i class="fas fa-calendar-alt w-5"></i>
+                <span>Jadwal pertandingan</span>
+            </div>
+        </nav>
+    </div>
+
+    <div class="ml-64 flex-1 p-10">
+        
+        <section id="section-klasemen">
+            <div class="flex justify-between items-center mb-8">
+                <div>
+                    <h2 class="text-3xl font-bold text-[#11235A]">KLASEMEN</h2>
+                    <p class="text-slate-500">Kelola data liga futsal secara efisien.</p>
+                </div>
+                <button onclick="openModal('klasemen')" class="bg-[#FF8911] text-white px-6 py-2 rounded-xl font-bold shadow-lg hover:scale-105 transition-all">
+                    + Tambah Data
+                </button>
+            </div>
+
+            <div id="tabContainer" class="flex space-x-4 mb-6">
+                </div>
+
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="text-slate-400 text-xs uppercase border-b">
+                            <th class="pb-4">Pos</th>
+                            <th class="pb-4">Team</th>
+                            <th class="pb-4">P</th>
+                            <th class="pb-4 text-[#FF8911]">PTS</th>
+                            <th class="pb-4">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="klasemenTable" class="text-slate-600 font-medium">
+                        </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="section-jadwal" class="hidden">
+            <div class="flex justify-between items-center mb-8">
+                <div>
+                    <h2 class="text-3xl font-bold text-[#11235A]">JADWAL PERTANDINGAN</h2>
+                    <p class="text-slate-500">Daftar pertandingan mendatang.</p>
+                </div>
+                <button onclick="openModal('jadwal')" class="bg-[#FF8911] text-white px-6 py-2 rounded-xl font-bold shadow-lg hover:scale-105 transition-all">
+                    + Tambah Jadwal
+                </button>
+            </div>
+
+            <div id="jadwalGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                </div>
+        </section>
+
+    </div>
+
+    <script>
+        // --- KONFIGURASI ---
+        const API_URL = "URL_WEB_APP_GOOGLE_SCRIPT_ANDA"; // Ganti dengan URL deployment Anda
+        const levels = ["LEVEL 1", "LEVEL 2", "LEVEL 3", "LEVEL TINGGI"];
+        let currentLevel = "LEVEL 1";
+
+        // --- NAVIGASI ---
+        function switchSection(section) {
+            const klSection = document.getElementById('section-klasemen');
+            const jdSection = document.getElementById('section-jadwal');
+            const klMenu = document.getElementById('menu-klasemen');
+            const jdMenu = document.getElementById('menu-jadwal');
+
+            if (section === 'jadwal') {
+                klSection.classList.add('hidden');
+                jdSection.classList.remove('hidden');
+                // Update Style Menu
+                jdMenu.classList.add('bg-slate-800', 'text-white');
+                jdMenu.classList.remove('text-slate-400');
+                klMenu.classList.remove('bg-slate-800', 'text-white');
+                klMenu.classList.add('text-slate-400');
+                fetchJadwal();
+            } else {
+                jdSection.classList.add('hidden');
+                klSection.classList.remove('hidden');
+                // Update Style Menu
+                klMenu.classList.add('bg-slate-800', 'text-white');
+                klMenu.classList.remove('text-slate-400');
+                jdMenu.classList.remove('bg-slate-800', 'text-white');
+                jdMenu.classList.add('text-slate-400');
+                renderTabs();
+                fetchKlasemen(currentLevel);
+            }
+        }
+
+        // --- FUNGSI KLASEMEN ---
+        function renderTabs() {
+            const container = document.getElementById('tabContainer');
+            container.innerHTML = levels.map(lvl => `
+                <button onclick="changeLevel('${lvl}')" class="px-6 py-2 rounded-xl font-bold transition-all ${currentLevel === lvl ? 'bg-[#FF8911] text-white' : 'bg-slate-100 text-slate-400'}">
+                    ${lvl}
+                </button>
+            `).join('');
+        }
+
+        function changeLevel(lvl) {
+            currentLevel = lvl;
+            renderTabs();
+            fetchKlasemen(lvl);
+        }
+
+        async function fetchKlasemen(sheetName) {
+            const tbody = document.getElementById('klasemenTable');
+            tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center">Loading Data...</td></tr>';
+            try {
+                const res = await fetch(`${API_URL}?action=read&sheet=${sheetName}`);
+                const data = await res.json();
+                tbody.innerHTML = data.map((item, index) => `
+                    <tr class="border-b last:border-0">
+                        <td class="py-4">${index + 1}</td>
+                        <td class="py-4 text-[#11235A] font-bold">${item.Team}</td>
+                        <td class="py-4">${item.P || 0}</td>
+                        <td class="py-4 text-[#11235A] font-bold">${item.PTS || 0}</td>
+                        <td class="py-4">
+                            <button class="text-red-400 hover:text-red-600"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) { tbody.innerHTML = '<tr><td colspan="5" class="text-red-500 py-4 text-center">Gagal memuat data.</td></tr>'; }
+        }
+
+        // --- FUNGSI JADWAL ---
+        async function fetchJadwal() {
+            const container = document.getElementById('jadwalGrid');
+            container.innerHTML = '<p class="text-slate-400">Memuat Jadwal...</p>';
+            try {
+                const res = await fetch(`${API_URL}?action=read&sheet=Fixtures`);
+                const data = await res.json();
+                container.innerHTML = data.map(m => `
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="text-[10px] font-bold text-orange-500 uppercase mb-2">${m.Pitch} • ${m.Time}</div>
+                        <div class="flex justify-between items-center font-bold text-[#11235A]">
+                            <span>${m.TeamA}</span>
+                            <span class="text-slate-300 text-xs">VS</span>
+                            <span>${m.TeamB}</span>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) { container.innerHTML = '<p class="text-red-500">Pastikan tab "Fixtures" tersedia di Google Sheets.</p>'; }
+        }
+
+        // Inisialisasi awal
+        window.onload = () => {
+            renderTabs();
+            fetchKlasemen(currentLevel);
+        };
+    </script>
+</body>
+</html>
